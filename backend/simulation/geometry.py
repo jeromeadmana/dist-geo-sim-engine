@@ -81,12 +81,14 @@ def make_building_frame(stories=3, bays_x=2, bays_z=2, bay_size=2.0, story_heigh
                 edges.append([idx(s, z, x), idx(s + 1, z, x)])
     # Cross-bracing on exterior faces
     for s in range(stories):
+        # z-normal faces (front and back walls)
         for z in [0, bays_z]:
             for x in range(bays_x):
                 edges.append([idx(s, z, x), idx(s + 1, z, x + 1)])
+        # x-normal faces (left and right walls)
         for x in [0, bays_x]:
             for z in range(bays_z):
-                edges.append([idx(s, x, z), idx(s + 1, x, z + 1)])
+                edges.append([idx(s, z, x), idx(s + 1, z + 1, x)])
 
     vertices = np.array(vertices, dtype=float)
     vertices -= vertices.mean(axis=0)
