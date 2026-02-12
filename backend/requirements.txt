@@ -1,0 +1,11 @@
+django>=5.0,<5.2
+djangorestframework>=3.14,<4
+channels>=4.0,<5
+channels-redis>=4.1,<5
+daphne>=4.0,<5
+celery>=5.3,<6
+redis>=5.0,<6
+psycopg2-binary>=2.9,<3
+numpy>=1.26,<3
+scipy>=1.12,<2
+dj-database-url>=2.1,<3

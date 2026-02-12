@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+db.sqlite3
+staticfiles/
+*.egg-info/
+
+# Node
+node_modules/
+build/
+.env
+
+# Docker
+pgdata/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+nul
+sample
+
+# Volumes
+*.log
