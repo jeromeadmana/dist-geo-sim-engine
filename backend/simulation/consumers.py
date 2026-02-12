@@ -24,13 +24,19 @@ class SimulationConsumer(AsyncWebsocketConsumer):
 
     async def receive(self, text_data):
         """Handle messages FROM the browser (e.g. vertex drag)."""
-        data = json.loads(text_data)
+        try:
+            data = json.loads(text_data)
+        except json.JSONDecodeError:
+            await self.send(text_data=json.dumps({"type": "error", "msg": "Invalid JSON"}))
+            return
         if data.get("type") == "vertex_drag":
             await self.handle_vertex_drag(data)
 
     async def handle_vertex_drag(self, data):
-        idx = data["vertex_index"]
-        pos = data["position"]
+        idx = data.get("vertex_index")
+        pos = data.get("position")
+        if idx is None or not isinstance(pos, list) or len(pos) != 3:
+            return
         await self.update_vertex_in_db(idx, pos)
         await self.channel_layer.group_send(
             self.group_name,

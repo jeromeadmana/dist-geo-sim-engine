@@ -19,15 +19,38 @@ redis_client = redis.from_url(settings.REDIS_URL)
 
 # ─── Helpers ─────────────────────────────────────────────────────────
 
+def _sanitize(obj):
+    """Recursively stringify dict keys and convert numpy types to native Python.
+
+    channels_redis uses msgpack which:
+    - Rejects non-string dict keys (strict_map_key=True)
+    - Cannot serialize numpy scalars (np.int64, np.float64, np.bool_)
+    """
+    if isinstance(obj, dict):
+        return {str(k): _sanitize(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize(i) for i in obj]
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.floating):
+        return float(obj)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    return obj
+
+
 def send_ws(project_id, message):
     """Push message to all browsers watching this project."""
     try:
         channel_layer = get_channel_layer()
         if channel_layer is None:
             return
+        safe_message = _sanitize(message)
         async_to_sync(channel_layer.group_send)(
             f"project_{project_id}",
-            {"type": "sim_message", "data": message},
+            {"type": "sim_message", "data": safe_message},
         )
     except Exception:
         pass  # Don't let WebSocket errors crash the pipeline
@@ -37,16 +60,17 @@ def audit_log(run_id, stage, message, data=None, level="info"):
     """Write to PipelineLog DB + push to WebSocket."""
     from .models import PipelineLog, SimulationRun
     run = SimulationRun.objects.get(pk=run_id)
+    safe_data = _sanitize(data) if data else {}
     entry = PipelineLog.objects.create(
         run=run, stage=stage, level=level,
-        message=message, data=data or {},
+        message=message, data=safe_data,
     )
     send_ws(run.project_id, {
         "type": "audit",
         "stage": stage,
         "level": level,
         "message": message,
-        "data": data or {},
+        "data": safe_data,
         "timestamp": entry.timestamp.isoformat(),
     })
 
@@ -245,6 +269,15 @@ def fea_simulation(run_id):
     num_dof = num_v * 3
     num_e = len(edges)
 
+    if num_v == 0 or num_e == 0:
+        audit_log(run.id, "fea_simulation", "Skipping FEA: no vertices or edges", level="warn")
+        send_ws(project.id, {
+            "type": "pipeline_progress",
+            "stage": "fea_simulation", "status": "completed",
+            "stages_total": 4, "stage_number": 3,
+        })
+        return run.id
+
     audit_log(run.id, "fea_simulation",
               f"Starting FEA: {num_v} nodes, {num_e} elements, {num_steps} steps",
               data={"youngs_modulus": youngs_modulus, "cross_section": cross_section,
@@ -363,10 +396,11 @@ def fea_simulation(run_id):
             "forces": force_magnitudes,
         })
 
+        max_s = max(stress_values) if stress_values else 0.0
         audit_log(run.id, "fea_simulation",
-                  f"Step {step}/{num_steps}: max_stress={max(stress_values):.4f}, "
-                  f"max_disp={np.max(np.abs(displacements)):.6f}",
-                  data={"step": step, "max_stress": max(stress_values)})
+                  f"Step {step}/{num_steps}: max_stress={max_s:.4f}, "
+                  f"max_disp={float(np.max(np.abs(displacements))):.6f}",
+                  data={"step": step, "max_stress": float(max_s)})
 
     send_ws(project.id, {
         "type": "pipeline_progress",

@@ -147,6 +147,7 @@ export default function Scene({
     if (viewMode === "displacement" && origVertices && origVertices.length === vertices.length) {
       return edges.map(([i, j]) => {
         const ov = origVertices;
+        if (!vertices[i] || !vertices[j] || !ov[i] || !ov[j]) return 0;
         const di = Math.sqrt(
           (vertices[i][0] - ov[i][0]) ** 2 +
           (vertices[i][1] - ov[i][1]) ** 2 +

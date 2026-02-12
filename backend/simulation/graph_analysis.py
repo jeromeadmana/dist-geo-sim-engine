@@ -94,11 +94,13 @@ def compute_redundancy(num_vertices, edges):
     bridges = []
     for idx, (i, j) in enumerate(edges):
         reduced_edges = edges[:idx] + edges[idx + 1:]
-        if reduced_edges:
+        if not reduced_edges:
+            bridges.append([int(i), int(j)])
+        else:
             reduced_adj = build_adjacency(num_vertices, reduced_edges)
             new_components, _ = connected_components(reduced_adj, directed=False)
             if new_components > n_components:
-                bridges.append([i, j])
+                bridges.append([int(i), int(j)])
 
     return {
         "num_components": int(n_components),
@@ -106,7 +108,7 @@ def compute_redundancy(num_vertices, edges):
         "redundancy_ratio": round(float(redundancy_ratio), 4),
         "num_bridges": len(bridges),
         "bridges": bridges,
-        "is_connected": n_components == 1,
+        "is_connected": bool(n_components == 1),
     }
 
 
