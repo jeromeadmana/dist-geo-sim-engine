@@ -23,7 +23,8 @@ def degree_distribution(num_vertices, edges):
     degrees = np.array(adj.sum(axis=1)).flatten().astype(int)
     dist = {}
     for d in degrees:
-        dist[int(d)] = dist.get(int(d), 0) + 1
+        key = str(int(d))  # msgpack requires string keys
+        dist[key] = dist.get(key, 0) + 1
     return {
         "per_vertex": degrees.tolist(),
         "distribution": dist,
