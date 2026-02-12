@@ -50,7 +50,8 @@ export default function App() {
       setVertices(msg.vertices);
       setStressValues(msg.stress);
       setForceValues(msg.forces || []);
-      setStatus(`FEA Step ${msg.step}/${msg.total_steps}`);
+      const feaPct = Math.round(50 + (msg.step / msg.total_steps) * 40);
+      setStatus(`FEA Step ${msg.step}/${msg.total_steps} — ${feaPct}%`);
       setHistory((prev) => [...prev, {
         step: msg.step,
         vertices: msg.vertices,
@@ -61,7 +62,10 @@ export default function App() {
       setAuditLogs((prev) => [...prev, msg]);
     } else if (msg.type === "pipeline_progress") {
       setPipelineStage(msg);
-      setStatus(`Pipeline: ${msg.stage} (${msg.stage_number}/${msg.stages_total})`);
+      const stageNames = { validate_geometry: "Validating", graph_analysis: "Graph Analysis", fea_simulation: "FEA Simulation", generate_report: "Generating Report" };
+      const stagePcts = { 1: 10, 2: 50, 3: 50, 4: 95 };
+      const pct = msg.status === "completed" ? (stagePcts[msg.stage_number] || 0) : (stagePcts[msg.stage_number - 1] || 0);
+      setStatus(`${stageNames[msg.stage] || msg.stage} — ${pct}%`);
       if (msg.graph_analysis) setGraphAnalysis(msg.graph_analysis);
       if (msg.report) setReport(msg.report);
     } else if (msg.type === "vertex_update") {
@@ -71,7 +75,7 @@ export default function App() {
         return next;
       });
     } else if (msg.type === "done") {
-      setStatus("Pipeline complete");
+      setStatus("Pipeline complete — 100%");
       setRunning(false);
       if (msg.report) setReport(msg.report);
     } else if (msg.type === "error") {
@@ -176,9 +180,11 @@ export default function App() {
     });
   }, [sendMessage]);
 
-  const progressPct = pipelineStage
-    ? (pipelineStage.stage_number / pipelineStage.stages_total) * 100
-    : 0;
+  // Extract percentage from status string (e.g. "FEA Step 3/8 — 65%")
+  const progressPct = (() => {
+    const match = status.match(/(\d+)%/);
+    return match ? parseInt(match[1], 10) : 0;
+  })();
 
   return (
     <div style={{ display: "flex", height: "100vh", overflow: "hidden" }}>
@@ -250,7 +256,7 @@ export default function App() {
         <button onClick={handleSimulate} style={{
           ...btnStyle, opacity: running ? 0.5 : 1,
         }} disabled={running}>
-          {running ? "Running..." : "Run Full Pipeline"}
+          {running ? `Running ${progressPct}%` : "Run Full Pipeline"}
         </button>
         <button onClick={handleReset} style={{ ...btnStyle, background: "#444" }}>
           Reset
